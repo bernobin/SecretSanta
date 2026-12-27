@@ -14,3 +14,6 @@ class MissingShufflerFunction(Exception):
 
 class InvalidShufflerFunction(Exception):
     """Raised when the provided shuffler function is invalid for the current session."""
+
+class InvalidSessionInitialization(Exception):
+    """Raised when the initial construction of the Session fails"""

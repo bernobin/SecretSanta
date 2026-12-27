@@ -1,11 +1,11 @@
 from dataclasses import dataclass
 from itertools import combinations
-from typing import Optional
+from typing import Callable, Optional
 
 from domain_model.constants import SESSION_STATE
-from domain_model.exceptions import CannotModifyOwner, CannotModifyParticipants, InvalidSessionStateTransition, InvalidShufflerFunction, MissingShufflerFunction
+from domain_model.exceptions import CannotModifyOwner, CannotModifyParticipants, InvalidSessionStateTransition, InvalidShufflerFunction, MissingShufflerFunction, InvalidSessionInitialization
 from domain_model.types import Shuffler
-   
+
 
 @dataclass(frozen=True)
 class User:
@@ -19,13 +19,41 @@ class User:
 
     def __gt__(self, other: object) -> bool:
         if not isinstance(other, User):
-            return NotImplemented
+            raise TypeError(f"'>' not supported between instances of {self.__class__} and {other.__class__}")
         return self.user_id > other.user_id
+
+    def __lt__(self, other: object) -> bool:
+        if not isinstance(other, User):
+            raise TypeError(f"'>' not supported between instances of {self.__class__} and {other.__class__}")
+        return self.user_id < other.user_id
 
     def __hash__(self) -> int:
         return hash(self.user_id)
 
 
+@dataclass(frozen=True)
+class Matcher:
+    seed: int
+    algorithm: Shuffler
+
+    def validate(self, n: int) -> None:
+        shuffles = [self.algorithm(n, self.seed) for _ in range(5)]
+
+        if any(shuffle1 != shuffle2 for (shuffle1, shuffle2) in combinations(shuffles, 2)):
+            raise InvalidShufflerFunction("The shuffler function must produce a consistent shuffle for the same input.")
+
+        shuffle = shuffles[0]
+        if set(shuffle) != set(range(n)):
+            raise InvalidShufflerFunction(f'The shuffler function must be a map: ({n}) -> {{0, ..., {n - 1}}}.')
+
+        if any(i == shuffle[i] for i in range(n)):
+            raise InvalidShufflerFunction("The shuffler function must produce a valid shuffle where no participant is assigned to themselves.")
+
+    def shuffle(self, n: int) -> list[int]:
+        return self.algorithm(n=n, seed=self.seed)
+
+
+# @dataclass(frozen=True)
 class Session:
     def __init__(
             self, 
@@ -33,13 +61,22 @@ class Session:
             owner: User, 
             state: SESSION_STATE = SESSION_STATE.NEW, 
             participants: Optional[set[User]] = None,
-            shuffler: Optional[Shuffler] = None
+            matcher: Optional[Matcher] = None
         ) -> None:
         self._session_id = session_id
         self._owner = owner
         self._participants: set[User] = {owner}.union(participants or set())
         self._state = state
-        self._shuffler: Optional[Shuffler] = shuffler
+        self._shuffle: Optional[Callable[[int], list[int]]] = None
+
+        if (not isinstance(matcher, Matcher)):
+            return
+
+        try:
+            matcher.validate(len(self.participants))
+            self._shuffle = matcher.shuffle
+        except InvalidShufflerFunction as e:
+            raise InvalidSessionInitialization('Provided shuffle function is invalid') from e
 
     @property
     def session_id(self) -> str:
@@ -58,26 +95,26 @@ class Session:
         return self._state
 
     @property
-    def shuffler(self) -> Optional[Shuffler]:
-        return self._shuffler
+    def shuffle(self) -> Optional[Callable[[int], list[int]]]:
+        return self._shuffle
 
     @property
     def assignments(self) -> Optional[dict[User, User]]:
         if self._state == SESSION_STATE.NEW:
             return None
         
-        if self._shuffler is None:
+        if self._shuffle is None:
             raise MissingShufflerFunction("Cannot get assignments without a shuffler function set.")
 
         enumerated_participants = sorted(self.participants)
-        shuffled_indices = self._shuffler(len(enumerated_participants))
+        shuffled_indices = self._shuffle(len(enumerated_participants))
 
         return {
             enumerated_participants[i]: enumerated_participants[shuffled_indices[i]]
             for i in range(len(enumerated_participants))
         }
 
-    def start_session(self, shuffler: Shuffler) -> None:  
+    def start_session(self, matcher: Matcher) -> None:  
         if self._state != SESSION_STATE.NEW:
             raise InvalidSessionStateTransition("Can only start a session that is in the NEW state.")
 
@@ -85,12 +122,12 @@ class Session:
             raise InvalidSessionStateTransition("Cannot start a session with fewer than 2 participants.")
 
         try:
-            self.validate_shuffler(shuffler)
+            matcher.validate(len(self.participants))
         except InvalidShufflerFunction as e:
             raise InvalidShufflerFunction("The provided shuffler function is invalid for the current participants.") from e
         
         self._state = SESSION_STATE.IN_PROGRESS
-        self._shuffler = shuffler
+        self._shuffle = matcher.shuffle
 
     def finish_session(self) -> None:
         if self._state != SESSION_STATE.IN_PROGRESS:
@@ -113,20 +150,6 @@ class Session:
             raise CannotModifyOwner("Cannot remove the owner of the session.")
 
         self._participants.discard(user)
-
-    def validate_shuffler(self, shuffler: Shuffler) -> None:
-        number_participants = len(self.participants)
-        shuffles = [shuffler(number_participants) for _ in range(5)]
-
-        if any(shuffle1 != shuffle2 for (shuffle1, shuffle2) in combinations(shuffles, 2)):
-            raise InvalidShufflerFunction("The shuffler function must produce a consistent shuffle for the same input.")
-
-        shuffle = shuffles[0]
-        if set(shuffle) != set(range(number_participants)):
-            raise InvalidShufflerFunction(f'The shuffler function must be a map: {number_participants} -> {0, ..., {number_participants - 1}}.')
-
-        if any(i == shuffle[i] for i in range(number_participants)):
-            raise InvalidShufflerFunction("The shuffler function must produce a valid shuffle where no participant is assigned to themselves.")
 
     def __contains__(self, item: object) -> bool:
         if not isinstance(item, User):

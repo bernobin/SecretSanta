@@ -1,6 +1,6 @@
-from collections.abc import Callable
 
-# Type alias for the shuffler function
-Shuffler = Callable[[int], list[int]]
+from typing import Protocol
 
-
+class Shuffler(Protocol):
+    def __call__(self, n: int, seed: int) -> list [int]:
+        ...

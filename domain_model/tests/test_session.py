@@ -1,5 +1,4 @@
-from domain_model.model import SESSION_STATE, Session, User
-from domain_model.tests.conftest import test_shuffler
+from domain_model.model import SESSION_STATE, Matcher, Session, User
 
 
 def test_session_initialization(owner: User):
@@ -13,41 +12,41 @@ def test_session_initialization(owner: User):
     assert session.session_id == "test_session"
     assert session.owner == owner
     assert session.state == SESSION_STATE.NEW
-    assert session.shuffler is None
+    assert session.shuffle is None
     assert session.participants == {owner, user}
 
 
-def test_in_progress_session_initialization(owner: User):
+def test_in_progress_session_initialization(owner: User, testMatcher: Matcher):
     user = User(user_id=1, username="user")
     session = Session(
         session_id="test_session",
         owner=owner,
         state=SESSION_STATE.IN_PROGRESS,
         participants={user},
-        shuffler=test_shuffler,
+        matcher=testMatcher,
     )
 
     assert session.session_id == "test_session"
     assert session.owner == owner
     assert session.state == SESSION_STATE.IN_PROGRESS
-    assert session.shuffler == test_shuffler
+    assert session.shuffle == testMatcher.shuffle
     assert session.participants == {owner, user}
 
 
-def test_finished_session_initialization(owner: User):
+def test_finished_session_initialization(owner: User, testMatcher: Matcher):
     user = User(user_id=1, username="user")
     session = Session(
         session_id="test_session",
         owner=owner,
         state=SESSION_STATE.FINISHED,
         participants={user},
-        shuffler=test_shuffler,
+        matcher=testMatcher,
     )
 
     assert session.session_id == "test_session"
     assert session.owner == owner
     assert session.state == SESSION_STATE.FINISHED
-    assert session.shuffler == test_shuffler
+    assert session.shuffle == testMatcher.shuffle
     assert session.participants == {owner, user}
 
 
