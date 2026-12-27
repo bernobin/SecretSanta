@@ -144,3 +144,12 @@ class Session:
             return False
         
         return item in self.participants
+
+    def __eq__(self, value: object) -> bool:
+        if not isinstance(value, Session):
+            return False
+
+        return self.session_id == value.session_id
+
+    def __hash__(self) -> int:
+        return hash(self.session_id)
