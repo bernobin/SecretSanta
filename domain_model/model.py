@@ -1,3 +1,4 @@
+from abc import ABC
 from dataclasses import dataclass, field
 from itertools import combinations
 from typing import Optional, Self
@@ -52,19 +53,38 @@ class Matcher:
         return self.algorithm(n=n, seed=self.seed)
 
 
-@dataclass(frozen=True)
-class SessionNew:
+@dataclass(frozen=True, kw_only=True)
+class BaseSession(ABC):
     session_id: str
     owner: User
-    matcher: None = None
     participants: set[User] | frozenset[User] = field(default_factory=lambda: frozenset[User]())
 
     def __post_init__(self):
         object.__setattr__(
             self,
             "participants",
-            frozenset(self.participants.union({self.owner}))
+            frozenset(self.participants | {self.owner})
         )
+
+    def __contains__(self, item: object) -> bool:
+        if not isinstance(item, User):
+            return False
+        
+        return item in self.participants
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Session):
+            return False
+
+        return self.session_id == other.session_id
+
+    def __hash__(self) -> int:
+        return hash(self.session_id)
+
+
+@dataclass(frozen=True)
+class SessionNew(BaseSession):
+    matcher: None = None
 
     @property
     def assignments(self) -> None:
@@ -95,36 +115,14 @@ class SessionNew:
     def finish(self) -> Self:
         raise InvalidSessionStateTransition("Can only finish a session that is in the IN_PROGRESS state.")
 
-    def __contains__(self, item: object) -> bool:
-        if not isinstance(item, User):
-            return False
-        
-        return item in self.participants
-
-    def __eq__(self, value: object) -> bool:
-        if not isinstance(value, Session):
-            return False
-
-        return self.session_id == value.session_id
-
-    def __hash__(self) -> int:
-        return hash(self.session_id)
-
 
 
 @dataclass(frozen=True)
-class SessionRunning:
-    session_id: str
-    owner: User
+class SessionRunning(BaseSession):
     matcher: Matcher
-    participants: set[User] | frozenset[User] = field(default_factory=lambda: frozenset[User]())
 
     def __post_init__(self):
-        object.__setattr__(
-            self,
-            "participants",
-            frozenset(self.participants.union({self.owner}))
-        )
+        super().__post_init__()
 
         try:
             self.matcher.validate(len(self.participants))
@@ -162,36 +160,13 @@ class SessionRunning:
     def remove_participant(self, user: User) -> Session:
         raise CannotModifyParticipants("Cannot remove participants from a session that is in progress.")
 
-    def __contains__(self, item: object) -> bool:
-        if not isinstance(item, User):
-            return False
-        
-        return item in self.participants
-
-    def __eq__(self, value: object) -> bool:
-        if not isinstance(value, Session):
-            return False
-
-        return self.session_id == value.session_id
-
-    def __hash__(self) -> int:
-        return hash(self.session_id)
-
-
 
 @dataclass(frozen=True)
-class SessionFinished:
-    session_id: str
-    owner: User
+class SessionFinished(BaseSession):
     matcher: Matcher
-    participants: set[User] | frozenset[User] = field(default_factory=lambda: frozenset[User]())
 
     def __post_init__(self):
-        object.__setattr__(
-            self,
-            "participants",
-            frozenset(self.participants.union({self.owner}))
-        )
+        super().__post_init__()
 
         try:
             self.matcher.validate(len(self.participants))
@@ -223,18 +198,3 @@ class SessionFinished:
 
     def remove_participant(self, user: User) -> Session:
         raise CannotModifyParticipants("Cannot remove participants from a session that is finished.")
-
-    def __contains__(self, item: object) -> bool:
-        if not isinstance(item, User):
-            return False
-        
-        return item in self.participants
-
-    def __eq__(self, value: object) -> bool:
-        if not isinstance(value, Session):
-            return False
-
-        return self.session_id == value.session_id
-
-    def __hash__(self) -> int:
-        return hash(self.session_id)

@@ -48,7 +48,7 @@ class Session(Protocol):
     def __contains__(self, item: object) -> bool:
         ...
 
-    def __eq__(self, value: object) -> bool:
+    def __eq__(self, other: object) -> bool:
         ...
 
     def __hash__(self) -> int:
