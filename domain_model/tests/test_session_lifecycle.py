@@ -1,99 +1,119 @@
 import pytest
 
 from domain_model.exceptions import InvalidSessionStateTransition
-from domain_model.model import SESSION_STATE, Matcher, Session, User
+from domain_model.model import Matcher, SessionFinished, SessionNew, SessionRunning, User
 
 def test_start_session_requires_at_least_two_participants(owner: User, testMatcher: Matcher):
-    session = Session(
+    session = SessionNew(
         session_id="test_session",
         owner=owner,
     )
 
     with pytest.raises(InvalidSessionStateTransition):
-        session.start_session(testMatcher)
+        session.start(testMatcher)
 
 
-def test_start_session_changes_state_to_in_progress(owner: User, testMatcher: Matcher):
+def test_session_new_changes_to_session_running_after_start(owner: User, testMatcher: Matcher):
     user = User(user_id=1, username="user")
-    session = Session(
+    session = SessionNew(
         session_id="test_session",
         owner=owner,
         participants={user},
     )
     
-    session = session.start_session(testMatcher)
+    session = session.start(testMatcher)
 
-    assert session.state == SESSION_STATE.IN_PROGRESS
+    assert isinstance(session, SessionRunning)
+
+
+def test_session_running_raises_exception_when_started(owner: User, testMatcher: Matcher):
+    user = User(user_id=1, username="user")
+    session = SessionRunning(
+        session_id="test_session",
+        owner=owner,
+        participants={user},
+        matcher=testMatcher
+    )
+
+    with pytest.raises(InvalidSessionStateTransition):
+        session = session.start(testMatcher)
+
+
+def test_session_finished_raises_exception_when_started(owner: User, testMatcher: Matcher):
+    user = User(user_id=1, username="user")
+    session = SessionFinished(
+        session_id="test_session",
+        owner=owner,
+        participants={user},
+        matcher=testMatcher
+    )
+
+    with pytest.raises(InvalidSessionStateTransition):
+        session = session.start(testMatcher)
 
 
 def test_start_session_sets_shuffler_function(owner: User, testMatcher: Matcher):
     user = User(user_id=1, username="user")
-    session = Session(
+    session = SessionNew(
         session_id="test_session", 
         owner=owner, 
         participants={user}
     )
 
-    session = session.start_session(testMatcher)
+    session = session.start(testMatcher)
 
     assert session.matcher == testMatcher
 
 
-@pytest.mark.parametrize(
-    "state",
-    [SESSION_STATE.IN_PROGRESS, SESSION_STATE.FINISHED],
-)
-def test_start_session_requires_new_state(owner: User, testMatcher: Matcher, state: SESSION_STATE):
+def test_finish_session_changes_state_to_finished(owner: User, testMatcher: Matcher):
     user = User(user_id=1, username="user")
-    session = Session(
+    session = SessionRunning(
         session_id="test_session",
         owner=owner,
         participants={user},
-        state=state,
+        matcher=testMatcher
+    )
+
+    session = session.finish()
+
+    assert isinstance(session, SessionFinished)
+
+
+def test_session_new_raises_exception_when_finished(owner: User):
+    user = User(user_id=1, username="user")
+    session = SessionNew(
+        session_id="test_session",
+        owner=owner,
+        participants={user},
     )
 
     with pytest.raises(InvalidSessionStateTransition):
-        session.start_session(testMatcher)
+        session = session.finish()
 
 
-def test_finish_session_changes_state_to_finished(owner: User):
-    session = Session(
+def test_session_finished_raises_exception_when_finished(owner: User, testMatcher: Matcher):
+    user = User(user_id=1, username="user")
+    session = SessionFinished(
         session_id="test_session",
         owner=owner,
-        state=SESSION_STATE.IN_PROGRESS,
-    )
-
-    session = session.finish_session()
-
-    assert session.state == SESSION_STATE.FINISHED
-
-
-@pytest.mark.parametrize(
-    "state",
-    [SESSION_STATE.NEW, SESSION_STATE.FINISHED],
-)
-def test_finish_session_requires_in_progress_state(owner: User, state: SESSION_STATE):
-    session = Session(
-        session_id="test_session",
-        owner=owner,
-        state=state
+        participants={user},
+        matcher=testMatcher
     )
 
     with pytest.raises(InvalidSessionStateTransition):
-        session.finish_session()
+        session = session.finish()
 
 
 def test_assignments_for_mock_shuffler(owner: User, testMatcher: Matcher):
     user1 = User(user_id=2, username="user1")
     user2 = User(user_id=3, username="user2")
 
-    session = Session(
+    session = SessionRunning(
         session_id="test_session",
         owner=owner,
         participants={user1, user2},
+        matcher=testMatcher
     )
-
-    session = session.start_session(testMatcher)
 
     assert session.assignments is not None
     assert session.assignments[owner] == user2

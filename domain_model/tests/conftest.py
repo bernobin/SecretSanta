@@ -1,9 +1,5 @@
 from domain_model.model import Matcher, User
 
-
-
-# Shared fixtures
-
 import pytest
 
 
