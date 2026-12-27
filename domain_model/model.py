@@ -1,6 +1,6 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from itertools import combinations
-from typing import Callable, Optional
+from typing import Optional, Self
 
 from domain_model.constants import SESSION_STATE
 from domain_model.exceptions import CannotModifyOwner, CannotModifyParticipants, InvalidSessionStateTransition, InvalidShufflerFunction, MissingShufflerFunction, InvalidSessionInitialization
@@ -53,69 +53,45 @@ class Matcher:
         return self.algorithm(n=n, seed=self.seed)
 
 
-# @dataclass(frozen=True)
+@dataclass(frozen=True)
 class Session:
-    def __init__(
-            self, 
-            session_id: str, 
-            owner: User, 
-            state: SESSION_STATE = SESSION_STATE.NEW, 
-            participants: Optional[set[User]] = None,
-            matcher: Optional[Matcher] = None
-        ) -> None:
-        self._session_id = session_id
-        self._owner = owner
-        self._participants: set[User] = {owner}.union(participants or set())
-        self._state = state
-        self._shuffle: Optional[Callable[[int], list[int]]] = None
+    session_id: str
+    owner: User
+    state: SESSION_STATE = SESSION_STATE.NEW
+    participants: set[User] | frozenset[User] = field(default_factory=lambda: frozenset[User]())
+    matcher: Optional[Matcher] = None
 
-        if (not isinstance(matcher, Matcher)):
-            return
+    def __post_init__(self):
+        object.__setattr__(
+            self,
+            "participants",
+            frozenset(self.participants.union({self.owner}))
+        )
 
         try:
-            matcher.validate(len(self.participants))
-            self._shuffle = matcher.shuffle
+            if (isinstance(self.matcher, Matcher)):
+               self.matcher.validate(len(self.participants))
         except InvalidShufflerFunction as e:
             raise InvalidSessionInitialization('Provided shuffle function is invalid') from e
-
-    @property
-    def session_id(self) -> str:
-        return self._session_id
-
-    @property
-    def owner(self) -> User:
-        return self._owner
-
-    @property
-    def participants(self) -> set[User]:
-        return self._participants.copy()
-
-    @property
-    def state(self) -> SESSION_STATE:
-        return self._state
-
-    @property
-    def shuffle(self) -> Optional[Callable[[int], list[int]]]:
-        return self._shuffle
-
+        
     @property
     def assignments(self) -> Optional[dict[User, User]]:
-        if self._state == SESSION_STATE.NEW:
+        if self.state == SESSION_STATE.NEW:
             return None
         
-        if self._shuffle is None:
-            raise MissingShufflerFunction("Cannot get assignments without a shuffler function set.")
+        if self.matcher is None:
+            raise MissingShufflerFunction("Cannot get assignments without a set shuffler function.")
 
         enumerated_participants = sorted(self.participants)
-        shuffled_indices = self._shuffle(len(enumerated_participants))
+        shuffled_indices = self.matcher.shuffle(len(enumerated_participants))
 
         return {
             enumerated_participants[i]: enumerated_participants[shuffled_indices[i]]
             for i in range(len(enumerated_participants))
         }
 
-    def start_session(self, matcher: Matcher) -> None:  
-        if self._state != SESSION_STATE.NEW:
+    def start_session(self, matcher: Matcher) -> Self:
+        if self.state != SESSION_STATE.NEW:
             raise InvalidSessionStateTransition("Can only start a session that is in the NEW state.")
 
         if len(self.participants) < 2:
@@ -125,31 +101,43 @@ class Session:
             matcher.validate(len(self.participants))
         except InvalidShufflerFunction as e:
             raise InvalidShufflerFunction("The provided shuffler function is invalid for the current participants.") from e
-        
-        self._state = SESSION_STATE.IN_PROGRESS
-        self._shuffle = matcher.shuffle
 
-    def finish_session(self) -> None:
-        if self._state != SESSION_STATE.IN_PROGRESS:
+        return replace(
+            self,
+            state=SESSION_STATE.IN_PROGRESS,
+            matcher=matcher
+        )
+
+    def finish_session(self) -> Self:
+        if self.state != SESSION_STATE.IN_PROGRESS:
             raise InvalidSessionStateTransition("Can only finish a session that is in the IN_PROGRESS state.")
-        
-        self._state = SESSION_STATE.FINISHED
 
-    def add_participant(self, user: User) -> None:
+        return replace(
+            self,
+            state=SESSION_STATE.FINISHED
+        )
+
+    def add_participant(self, user: User) -> Self:
         if self.state != SESSION_STATE.NEW:
             raise CannotModifyParticipants("Cannot add participants to a session that is not in the NEW state.")
 
-        self._participants.discard(user)
-        self._participants.add(user)
+        updated_participants = self.participants.difference({user}).union({user})
+        return replace(
+            self,
+            participants=updated_participants
+        )
 
-    def remove_participant(self, user: User) -> None:
+    def remove_participant(self, user: User) -> Self:
         if self.state != SESSION_STATE.NEW:
             raise CannotModifyParticipants("Cannot remove participants from a session that is not in the NEW state.")
 
-        if user == self._owner:
+        if user == self.owner:
             raise CannotModifyOwner("Cannot remove the owner of the session.")
 
-        self._participants.discard(user)
+        return replace(
+            self,
+            participants = self.participants.difference({user})
+        )
 
     def __contains__(self, item: object) -> bool:
         if not isinstance(item, User):

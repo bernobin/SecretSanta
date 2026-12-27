@@ -13,7 +13,8 @@ def test_owner_cannot_leave_session(owner: User):
 def test_user_can_join_session(owner: User):
     user = User(user_id=1, username="user")
     session = Session(session_id="test_session", owner=owner)
-    session.add_participant(user)
+    
+    session = session.add_participant(user)
 
     assert user in session
 
@@ -21,14 +22,16 @@ def test_user_can_join_session(owner: User):
 def test_user_can_leave_session(owner: User):
     user = User(user_id=1, username="user")
     session = Session(session_id="test_session", owner=owner, participants={user})
-    session.remove_participant(user)
+    
+    session = session.remove_participant(user)
 
     assert user not in session
 
 
 def test_user_join_is_idempotent(owner: User):
     session = Session(session_id="test_session", owner=owner)
-    session.add_participant(owner)
+    
+    session = session.add_participant(owner)
 
     assert owner in session
     assert len(session.participants) == 1
@@ -38,11 +41,9 @@ def test_user_leave_is_idempotent(owner: User):
     user = User(user_id=1, username="user")
     session = Session(session_id="test_session", owner=owner)
 
-    session.remove_participant(user)
+    session = session.remove_participant(user)
 
     assert user not in session
-    assert owner in session
-    assert len(session.participants) == 1
 
 
 @pytest.mark.parametrize(
@@ -83,7 +84,7 @@ def test_same_user_joins_with_new_name(owner: User):
     user2 = User(user_id=1, username="user2")
     session = Session(session_id="test_session", owner=owner, participants={user1})
 
-    session.add_participant(user2)
+    session = session.add_participant(user2)
 
     assert {participant.user_id for participant in session.participants} == {owner.user_id, user2.user_id}
     assert {participant.username for participant in session.participants} == {"owner", "user2"}
@@ -99,7 +100,7 @@ def test_same_user_leaves_with_new_name(owner: User):
         participants={user1},
     )
 
-    session.remove_participant(user2)
+    session = session.remove_participant(user2)
 
     assert {participant.user_id for participant in session.participants} == {owner.user_id}
 

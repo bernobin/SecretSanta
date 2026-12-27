@@ -21,7 +21,7 @@ def test_start_session_changes_state_to_in_progress(owner: User, testMatcher: Ma
         participants={user},
     )
     
-    session.start_session(testMatcher)
+    session = session.start_session(testMatcher)
 
     assert session.state == SESSION_STATE.IN_PROGRESS
 
@@ -34,9 +34,9 @@ def test_start_session_sets_shuffler_function(owner: User, testMatcher: Matcher)
         participants={user}
     )
 
-    session.start_session(testMatcher)
+    session = session.start_session(testMatcher)
 
-    assert session.shuffle == testMatcher.shuffle
+    assert session.matcher == testMatcher
 
 
 @pytest.mark.parametrize(
@@ -63,7 +63,7 @@ def test_finish_session_changes_state_to_finished(owner: User):
         state=SESSION_STATE.IN_PROGRESS,
     )
 
-    session.finish_session()
+    session = session.finish_session()
 
     assert session.state == SESSION_STATE.FINISHED
 
@@ -93,7 +93,7 @@ def test_assignments_for_mock_shuffler(owner: User, testMatcher: Matcher):
         participants={user1, user2},
     )
 
-    session.start_session(testMatcher)
+    session = session.start_session(testMatcher)
 
     assert session.assignments is not None
     assert session.assignments[owner] == user2
