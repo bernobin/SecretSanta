@@ -54,7 +54,7 @@ class Matcher:
 
 
 @dataclass(frozen=True, kw_only=True)
-class BaseSession(ABC):
+class SessionBase(ABC):
     session_id: str
     owner: User
     participants: set[User] | frozenset[User] = field(default_factory=lambda: frozenset[User]())
@@ -82,9 +82,11 @@ class BaseSession(ABC):
         return hash(self.session_id)
 
 
-@dataclass(frozen=True)
-class SessionNew(BaseSession):
-    matcher: None = None
+@dataclass(frozen=True, eq=False)
+class SessionNew(SessionBase):
+    @property
+    def matcher(self) -> None:
+        return None
 
     @property
     def assignments(self) -> None:
@@ -117,8 +119,8 @@ class SessionNew(BaseSession):
 
 
 
-@dataclass(frozen=True)
-class SessionRunning(BaseSession):
+@dataclass(frozen=True, eq=False)
+class SessionRunning(SessionBase):
     matcher: Matcher
 
     def __post_init__(self):
@@ -161,8 +163,8 @@ class SessionRunning(BaseSession):
         raise CannotModifyParticipants("Cannot remove participants from a session that is in progress.")
 
 
-@dataclass(frozen=True)
-class SessionFinished(BaseSession):
+@dataclass(frozen=True, eq=False)
+class SessionFinished(SessionBase):
     matcher: Matcher
 
     def __post_init__(self):
