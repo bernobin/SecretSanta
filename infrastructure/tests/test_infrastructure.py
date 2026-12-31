@@ -51,7 +51,8 @@ def test_running_session_serialization_roundtrip(owner: User, testMatcher: Match
         session_id="test_session",
         owner=owner,
         matcher=testMatcher,
-        participants={user}
+        participants={user},
+        seed=1
     )
 
     database_session = session_to_database(session=session)
@@ -67,7 +68,8 @@ def test_finished_session_serialization_roundtrip(owner: User, testMatcher: Matc
         session_id="test_session",
         owner=owner,
         matcher=testMatcher,
-        participants={user}
+        participants={user},
+        seed=1
     )
 
     database_session = session_to_database(session=session)
@@ -95,14 +97,15 @@ def test_seed_serilaization_roundtrip(owner: User, testMatcher: Matcher):
         session_id="test_session",
         owner=owner,
         matcher=testMatcher,
-        participants={user}
+        participants={user},
+        seed=1
     )
 
     database_session = session_to_database(session=session)
     reconstructed_session = database_to_session(database_session=database_session)
 
     assert reconstructed_session.matcher is not None
-    assert session.matcher.seed == reconstructed_session.matcher.seed
+    assert session.seed == reconstructed_session.seed
 
 
 def test_conversion_of_running_session_to_model_without_seed_raises():

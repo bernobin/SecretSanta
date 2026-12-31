@@ -1,11 +1,10 @@
 from abc import ABC
 from dataclasses import dataclass, field
-from itertools import combinations
-from typing import Optional, Self
+from typing import Self
 
 from domain_model.exceptions import CannotModifyParticipants, InvalidSessionStateTransition, InvalidShufflerFunction
 from domain_model.types import Session, Shuffler
-
+    
 
 @dataclass(frozen=True)
 class User:
@@ -33,13 +32,15 @@ class User:
 
 @dataclass(frozen=True)
 class Matcher:
-    seed: int
     algorithm: Shuffler
 
-    def validate(self, n: int) -> None:
-        shuffles = [self.algorithm(n, self.seed) for _ in range(5)]
+    def validate(self, participants: list[User], seed: int) -> None:
+        n = len(participants)
+        
+        shuffles = [self.algorithm(n, seed) for _ in range(5)]
+        shuffle = shuffles[0]
 
-        if any(shuffle1 != shuffle2 for (shuffle1, shuffle2) in combinations(shuffles, 2)):
+        if any(shuffle != s for s in shuffles[1:]):
             raise InvalidShufflerFunction("The shuffler function must produce a consistent shuffle for the same input.")
 
         shuffle = shuffles[0]
@@ -49,8 +50,25 @@ class Matcher:
         if any(i == shuffle[i] for i in range(n)):
             raise InvalidShufflerFunction("The shuffler function must produce a valid shuffle where no participant is assigned to themselves.")
 
-    def shuffle(self, n: int) -> list[int]:
-        return self.algorithm(n=n, seed=self.seed)
+    def shuffle(self, participants: list[User], seed: int) -> dict[User, User]:
+        shuffled_indices = self.algorithm(len(participants), seed)
+
+        return {
+            participants[i]: participants[shuffled_indices[i]]
+            for i in range(len(participants))
+        }
+
+
+class ShufflerRegistry():
+    shufflers: dict[str, Shuffler]
+
+    def __init__(self, shufflers: dict[str, Shuffler]) -> None:
+        self.shufflers = shufflers
+        pass
+
+    def get(self, key: str) -> Shuffler:
+        return self.shufflers[key]
+
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -81,11 +99,18 @@ class SessionBase(ABC):
     def __hash__(self) -> int:
         return hash(self.session_id)
 
+    def __iter__(self):
+        return iter(sorted(self.participants))
+
 
 @dataclass(frozen=True, eq=False)
 class SessionNew(SessionBase):
     @property
     def matcher(self) -> None:
+        return None
+
+    @property
+    def seed(self) -> None:
         return None
 
     @property
@@ -106,11 +131,12 @@ class SessionNew(SessionBase):
             participants = self.participants.difference({user})
         )
     
-    def start(self, matcher: Matcher) -> Session:
+    def start(self, matcher: Matcher, seed: int) -> Session:
         return SessionRunning(
             session_id=self.session_id,
             owner=self.owner,
             matcher=matcher,
+            seed=seed,
             participants=self.participants
         )
 
@@ -122,12 +148,16 @@ class SessionNew(SessionBase):
 @dataclass(frozen=True, eq=False)
 class SessionRunning(SessionBase):
     matcher: Matcher
+    seed: int
 
     def __post_init__(self):
         super().__post_init__()
 
         try:
-            self.matcher.validate(len(self.participants))
+            self.matcher.validate(
+                participants=list(self.participants),
+                seed=self.seed
+            )
         except InvalidShufflerFunction as e:
             raise InvalidSessionStateTransition('Provided shuffle function is invalid.') from e
 
@@ -136,16 +166,13 @@ class SessionRunning(SessionBase):
 
         
     @property
-    def assignments(self) -> Optional[dict[User, User]]:
-        enumerated_participants = sorted(self.participants)
-        shuffled_indices = self.matcher.shuffle(len(enumerated_participants))
+    def assignments(self) -> dict[User, User]:
+        return self.matcher.shuffle(
+            participants=list(self.participants),
+            seed=self.seed
+        )
 
-        return {
-            enumerated_participants[i]: enumerated_participants[shuffled_indices[i]]
-            for i in range(len(enumerated_participants))
-        }
-
-    def start(self, matcher: Matcher) -> Session:    
+    def start(self, matcher: Matcher, seed: int) -> Session:
         raise InvalidSessionStateTransition("The session has already started")
 
     def finish(self) -> Session:
@@ -153,6 +180,7 @@ class SessionRunning(SessionBase):
             session_id=self.session_id,
             owner=self.owner,
             matcher=self.matcher,
+            seed=self.seed,
             participants=self.participants
         )
 
@@ -166,12 +194,16 @@ class SessionRunning(SessionBase):
 @dataclass(frozen=True, eq=False)
 class SessionFinished(SessionBase):
     matcher: Matcher
+    seed: int
 
     def __post_init__(self):
         super().__post_init__()
 
         try:
-            self.matcher.validate(len(self.participants))
+            self.matcher.validate(
+                participants=list(self.participants),
+                seed=self.seed
+            )
         except InvalidShufflerFunction as e:
             raise InvalidSessionStateTransition('Provided shuffle function is invalid.') from e
 
@@ -180,16 +212,13 @@ class SessionFinished(SessionBase):
 
         
     @property
-    def assignments(self) -> Optional[dict[User, User]]:
-        enumerated_participants = sorted(self.participants)
-        shuffled_indices = self.matcher.shuffle(len(enumerated_participants))
+    def assignments(self) -> dict[User, User]:
+        return self.matcher.shuffle(
+            participants=list(self.participants),
+            seed=self.seed
+        )
 
-        return {
-            enumerated_participants[i]: enumerated_participants[shuffled_indices[i]]
-            for i in range(len(enumerated_participants))
-        }
-
-    def start(self, matcher: Matcher) -> Session:
+    def start(self, matcher: Matcher, seed: int) -> Session:
         raise InvalidSessionStateTransition("The session has already finished")
 
     def finish(self) -> Session:

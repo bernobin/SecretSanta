@@ -1,11 +1,13 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Optional, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Iterator, Optional, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from domain_model.model import Matcher, User
 
+
+@runtime_checkable
 class Shuffler(Protocol):
     def __call__(self, n: int, seed: int) -> list [int]:
         ...
@@ -30,6 +32,10 @@ class Session(Protocol):
         ...
 
     @property
+    def seed(self) -> Optional[int]:
+        ...
+
+    @property
     def assignments(self) -> Optional[dict[User, User]]:
         ...
 
@@ -39,7 +45,7 @@ class Session(Protocol):
     def remove_participant(self, user: User) -> Session:
         ...
         
-    def start(self, matcher: Matcher) -> Session:
+    def start(self, matcher: Matcher, seed: int) -> Session:
         ...
 
     def finish(self) -> Session:
@@ -52,4 +58,7 @@ class Session(Protocol):
         ...
 
     def __hash__(self) -> int:
+        ...
+
+    def __iter__(self) -> Iterator[User]:
         ...

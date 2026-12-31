@@ -11,12 +11,14 @@ def test_in_progress_session_initialization(owner: User, testMatcher: Matcher):
         owner=owner,
         participants={user},
         matcher=testMatcher,
+        seed=1
     )
 
     assert session.session_id == "test_session"
     assert session.owner == owner
     assert session.matcher == testMatcher
     assert session.participants == {owner, user}
+    assert session.seed == 1
 
 
 def test_session_running_raises_exception_when_started(owner: User, testMatcher: Matcher):
@@ -25,11 +27,12 @@ def test_session_running_raises_exception_when_started(owner: User, testMatcher:
         session_id="test_session",
         owner=owner,
         participants={user},
-        matcher=testMatcher
+        matcher=testMatcher,
+        seed=1
     )
 
     with pytest.raises(InvalidSessionStateTransition):
-        session = session.start(testMatcher)
+        session = session.start(testMatcher, 1)
 
 
 def test_finish_session_changes_state_to_finished(owner: User, testMatcher: Matcher):
@@ -38,7 +41,8 @@ def test_finish_session_changes_state_to_finished(owner: User, testMatcher: Matc
         session_id="test_session",
         owner=owner,
         participants={user},
-        matcher=testMatcher
+        matcher=testMatcher,
+        seed=1
     )
 
     session = session.finish()
@@ -54,7 +58,8 @@ def test_assignments_for_mock_shuffler(owner: User, testMatcher: Matcher):
         session_id="test_session",
         owner=owner,
         participants={user1, user2},
-        matcher=testMatcher
+        matcher=testMatcher,
+        seed=1
     )
 
     assert session.assignments is not None
@@ -70,7 +75,8 @@ def test_owner_cannot_leave_session_running(owner: User, testMatcher: Matcher):
         session_id="test_session", 
         owner=owner,
         participants={user},
-        matcher=testMatcher
+        matcher=testMatcher,
+        seed=1
     )
     
     with pytest.raises(CannotModifyParticipants):
@@ -84,7 +90,8 @@ def test_user_cannot_join_session_running(owner: User, testMatcher: Matcher):
         session_id="test_session", 
         owner=owner,
         participants={user1},
-        matcher=testMatcher
+        matcher=testMatcher,
+        seed=1
     )
 
     with pytest.raises(CannotModifyParticipants):
@@ -97,7 +104,8 @@ def test_user_cannot_leave_session_running(owner: User, testMatcher: Matcher):
         session_id="test_session", 
         owner=owner, 
         matcher=testMatcher,
-        participants={user}
+        participants={user},
+        seed=1
     )
 
     with pytest.raises(CannotModifyParticipants):

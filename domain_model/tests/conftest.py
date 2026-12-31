@@ -13,4 +13,4 @@ def testMatcher():
     def test_shuffler(n: int, seed: int) -> list[int]:
         return [n - 1] + list(range(n - 1))
     
-    return Matcher(seed=42, algorithm=test_shuffler)
+    return Matcher(algorithm=test_shuffler)

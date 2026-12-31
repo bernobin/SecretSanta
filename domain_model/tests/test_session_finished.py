@@ -11,12 +11,14 @@ def test_finished_session_initialization(owner: User, testMatcher: Matcher):
         owner=owner,
         participants={user},
         matcher=testMatcher,
+        seed=1
     )
 
     assert session.session_id == "test_session"
     assert session.owner == owner
     assert session.matcher == testMatcher
     assert session.participants == {owner, user}
+    assert session.seed == 1
 
 
 def test_session_finished_raises_exception_when_started(owner: User, testMatcher: Matcher):
@@ -25,11 +27,12 @@ def test_session_finished_raises_exception_when_started(owner: User, testMatcher
         session_id="test_session",
         owner=owner,
         participants={user},
-        matcher=testMatcher
+        matcher=testMatcher,
+        seed=1
     )
 
     with pytest.raises(InvalidSessionStateTransition):
-        session = session.start(testMatcher)
+        session = session.start(testMatcher, 1)
 
 
 def test_session_finished_raises_exception_when_finished(owner: User, testMatcher: Matcher):
@@ -38,7 +41,8 @@ def test_session_finished_raises_exception_when_finished(owner: User, testMatche
         session_id="test_session",
         owner=owner,
         participants={user},
-        matcher=testMatcher
+        matcher=testMatcher,
+        seed=1
     )
 
     with pytest.raises(InvalidSessionStateTransition):
@@ -51,7 +55,8 @@ def test_owner_cannot_leave_session_finished(owner: User, testMatcher: Matcher):
         session_id="test_session", 
         owner=owner,
         participants={user},
-        matcher=testMatcher
+        matcher=testMatcher,
+        seed=1
     )
 
     with pytest.raises(CannotModifyParticipants):
@@ -65,7 +70,8 @@ def test_user_cannot_join_session_finished(owner: User, testMatcher: Matcher):
         session_id="test_session", 
         owner=owner,
         participants={user1},
-        matcher=testMatcher
+        matcher=testMatcher,
+        seed=1
     )
 
     with pytest.raises(CannotModifyParticipants):
@@ -78,7 +84,8 @@ def test_user_cannot_leave_session_finished(owner: User, testMatcher: Matcher):
         session_id="test_session", 
         owner=owner, 
         matcher=testMatcher,
-        participants={user}
+        participants={user},
+        seed=1
     )
 
     with pytest.raises(CannotModifyParticipants):

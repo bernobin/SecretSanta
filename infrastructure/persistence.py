@@ -60,7 +60,7 @@ def session_to_database(session: Session) -> DatabaseSession:
     database_session = DatabaseSession()
     database_session.session_id = session.session_id
     database_session.owner = owner
-    database_session.algorithm_seed = session.matcher.seed if session.matcher is not None else None
+    database_session.algorithm_seed = session.seed if session.matcher is not None else None
     database_session.algorithm_name = id_from_matcher(session.matcher) if session.matcher is not None else None
     database_session.participants = {user_to_database(p) for p in session.participants if p != session.owner}.union({owner})
 
@@ -76,13 +76,13 @@ def session_to_database(session: Session) -> DatabaseSession:
     return database_session
 
 
-def matcher_from_id(id: str | None, seed: int | None) -> Matcher:
-    if (id is None or seed is None):
-        raise ValueError("id and seed are required to construct a matcher")
+def matcher_from_id(id: str | None,) -> Matcher:
+    if (id is None):
+        raise ValueError("id is required to construct a matcher")
 
     def test_shuffler(n: int, seed: int) -> list[int]:
         return [n - 1] + list(range(n - 1))
-    return Matcher(seed=seed, algorithm=test_shuffler)
+    return Matcher(algorithm=test_shuffler)
 
 
 def database_to_session(database_session: DatabaseSession) -> Session:
@@ -97,18 +97,26 @@ def database_to_session(database_session: DatabaseSession) -> Session:
                 participants=participants
             )
         case SessionState.RUNNING:
+            if (database_session.algorithm_seed is None):
+                raise ValueError("invalid combination of session seed and state")
+
             return SessionRunning(
                 session_id=database_session.session_id,
                 owner=owner,
                 participants=participants,
-                matcher=matcher_from_id(id=database_session.algorithm_name, seed=database_session.algorithm_seed)
+                matcher=matcher_from_id(id=database_session.algorithm_name),
+                seed=database_session.algorithm_seed
             )
         case SessionState.FINISHED:
+            if (database_session.algorithm_seed is None):
+                raise ValueError("invalid combination of session seed and state")
+            
             return SessionFinished(
                 session_id=database_session.session_id,
                 owner=owner,
                 participants=participants,
-                matcher=matcher_from_id(id=database_session.algorithm_name, seed=database_session.algorithm_seed)
+                matcher=matcher_from_id(id=database_session.algorithm_name),
+                seed=database_session.algorithm_seed
             )
         case _:
             raise ValueError(f"Unknown session state: {database_session.state}")

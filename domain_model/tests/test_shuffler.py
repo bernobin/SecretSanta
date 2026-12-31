@@ -3,7 +3,7 @@ import random
 import pytest
 
 from domain_model.exceptions import InvalidShufflerFunction
-from domain_model.model import Matcher
+from domain_model.model import Matcher, User
 from domain_model.types import Shuffler
 
 
@@ -24,14 +24,16 @@ def negative_shuffler(n: int, seed: int) -> list[int]:
 
 
 def random_shuffler(n: int, seed: int) -> list[int]:
-    indices = list(range(n))
-    random.seed(a=seed)
-    random.shuffle(indices)
-    return indices
+    shuffled = list(range(n))
+    random.shuffle(shuffled)
+
+    return [
+        shuffled[(shuffled.index(j) + 1) % n] for j in range(n)
+    ]
 
 
 @pytest.mark.parametrize(
-    "shuffler",
+    "invalid_shuffler",
     [
         trivial_shuffler,
         short_shuffler,
@@ -47,8 +49,61 @@ def random_shuffler(n: int, seed: int) -> list[int]:
         "random",
     ],
 )
-def test_invalid_shufflers_are_rejected(shuffler: Shuffler):
-    matcher = Matcher(seed=42, algorithm=shuffler)
+def test_invalid_shufflers_are_rejected(invalid_shuffler: Shuffler):
+    participants=[
+        User(user_id=1, username="user1"),
+        User(user_id=2, username="user2"),
+        User(user_id=3, username="user3"),
+    ]
+    matcher = Matcher(algorithm=invalid_shuffler)
 
     with pytest.raises(InvalidShufflerFunction):
-        matcher.validate(n=3)
+        matcher.validate(participants=participants, seed=42)
+
+
+
+def simple_cycle(n: int, seed: int) -> list[int]:
+    return [
+        (i + 1) % n for i in range(n)
+    ]
+
+
+def simple_cycle_backwards(n: int, seed: int) -> list[int]:
+    return [
+        (i - 1) % n for i in range(n)
+    ]
+
+
+def random_cycle(n: int, seed: int) -> list[int]:
+    rng = random.Random(seed)
+
+    shuffled = list(range(n))
+    rng.shuffle(shuffled)
+
+    return [
+        shuffled[(shuffled.index(j) + 1) % n] for j in range(n)
+    ]
+
+
+@pytest.mark.parametrize(
+    "valid_shuffler",
+    [
+        simple_cycle,
+        simple_cycle_backwards,
+        random_cycle,
+    ],
+    ids=[
+        "cycle_forward",
+        "cycle_backwards",
+        "cycle_random"
+    ],
+)
+def test_valid_shufflers_pass(valid_shuffler: Shuffler):
+    participants=[
+        User(user_id=1, username="user1"),
+        User(user_id=2, username="user2"),
+        User(user_id=3, username="user3"),
+    ]
+    matcher = Matcher(algorithm=valid_shuffler)
+
+    assert matcher.validate(participants=participants, seed=42) == None
