@@ -141,7 +141,7 @@ class SessionNew(SessionBase):
         )
 
     def finish(self) -> Self:
-        raise InvalidSessionStateTransition("Can only finish a session that is in the IN_PROGRESS state.")
+        raise InvalidSessionStateTransition("The session has not yet been started.")
 
 
 
