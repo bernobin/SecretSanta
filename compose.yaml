@@ -4,7 +4,8 @@ services:
       context: .
       dockerfile: Dockerfile
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
     environment:
       DB_HOST: ${DB_HOST:?Set DB_HOST in .env}
       DB_USER: ${DB_USER:?Set DB_USER in .env}
