@@ -1,4 +1,3 @@
-from pathlib import Path
 import time
 
 import pytest
@@ -10,17 +9,21 @@ from services.config import get_api_url
 
 def wait_for_webapp_to_come_up():
     deadline = time.time() + 10
-    url = get_api_url()
+    url = f"{get_api_url()}/docs"
+
     while time.time() < deadline:
         try:
-            return requests.get(url)
+            response = requests.get(url, timeout=2)
+            if response.status_code == 200:
+                return
         except ConnectionError:
-            time.sleep(0.5)
+            pass
+
+        time.sleep(0.5)
+
     pytest.fail("API never came up")
 
 
-@pytest.fixture
-def restart_api():
-    (Path(__file__).parent.parent / "flask_app.py").touch()
-    time.sleep(0.5)
+@pytest.fixture(scope="session", autouse=True)
+def api_is_running():
     wait_for_webapp_to_come_up()

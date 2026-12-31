@@ -6,7 +6,12 @@ class InvalidSession(Exception):
     pass
 
 
-def create_session(session_id: str, owner: model.User, repo: repositories.AbstractSessionRepository, databaseSession: types.DatabaseSession) -> str:
+def create_session(
+    session_id: str, 
+    owner: model.User,
+    repo: repositories.AbstractSessionRepository, 
+    databaseSession: types.DatabaseSession
+) -> str:
     session = model.SessionNew(
         session_id=session_id,
         owner=owner
@@ -14,7 +19,7 @@ def create_session(session_id: str, owner: model.User, repo: repositories.Abstra
 
     sessions = repo.list()
     if session in sessions:
-        raise InvalidSession(f"Invalid Session with id: ${session.session_id}")
+        raise InvalidSession(f"Invalid Session with id: {session.session_id}")
 
     repo.add(session=session)
     databaseSession.commit()

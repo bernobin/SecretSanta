@@ -1,10 +1,10 @@
-from typing import TypeAlias
-
-JsonType: TypeAlias = (
-    None | bool | int | float | str |
-    list["JsonType"] |
-    dict[str, "JsonType"]
-)
+from pydantic import BaseModel
 
 
-SessionPostRequest = dict[str, JsonType]
+class SessionPostRequest(BaseModel):
+    user_id: int
+    username: str
+    session_id: str
+
+class SessionPostResponse(BaseModel):
+    session_id: str

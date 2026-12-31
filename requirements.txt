@@ -1,0 +1,6 @@
+pytest
+sqlalchemy
+fastapi
+uvicorn[standard]
+psycopg[binary]
+requests
