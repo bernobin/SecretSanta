@@ -1,5 +1,6 @@
 from sqlalchemy import (
     Column,
+    Engine,
     ForeignKey,
     Integer,
     MetaData,
@@ -54,3 +55,7 @@ def start_mappers():
             "participants": relationship(DatabaseUser, secondary=participants, collection_class=set)
         }
     )
+
+
+def initialize_database(engine: Engine) -> None:
+    metadata.create_all(engine)

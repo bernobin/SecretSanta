@@ -1,4 +1,5 @@
-from collections.abc import Generator
+from collections.abc import AsyncGenerator, Generator
+from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException
 from sqlalchemy import create_engine
@@ -13,9 +14,20 @@ from services import config, services
 
 orm.start_mappers()
 
-get_session = sessionmaker(bind=create_engine(config.get_postgres_uri()))
+engine = create_engine(config.get_postgres_uri())
+get_session = sessionmaker(bind=engine)
 
-app = FastAPI()
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
+    orm.initialize_database(engine)
+
+    yield
+
+    engine.dispose()
+
+
+app = FastAPI(lifespan=lifespan)
 
 registry = model.ShufflerRegistry({
     "random_cycle": shuffling.random_cycle
