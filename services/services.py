@@ -17,8 +17,7 @@ def create_session(
         owner=owner
     )
 
-    sessions = repo.list()
-    if session in sessions:
+    if repo.get(session_id=session_id) is not None:
         raise InvalidSession(f"Invalid Session with id: {session.session_id}")
 
     repo.add(session=session)
