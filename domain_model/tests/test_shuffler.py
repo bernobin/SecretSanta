@@ -4,6 +4,7 @@ import pytest
 
 from domain_model.exceptions import InvalidShufflerFunction
 from domain_model.model import Matcher, ShufflerRegistry, User
+from domain_model.shuffling import random_cycle, simple_cycle, simple_cycle_backwards
 from domain_model.types import Shuffler
 
 
@@ -23,9 +24,10 @@ def negative_shuffler(n: int, seed: int) -> list[int]:
     return [-1] * n
 
 
+shuffler_rng = random.Random(1)
 def random_shuffler(n: int, seed: int) -> list[int]:
     shuffled = list(range(n))
-    random.shuffle(shuffled)
+    shuffler_rng.shuffle(shuffled)
 
     return [
         shuffled[(shuffled.index(j) + 1) % n] for j in range(n)
@@ -62,30 +64,6 @@ def test_invalid_shufflers_are_rejected(invalid_shuffler: Shuffler):
 
     with pytest.raises(InvalidShufflerFunction):
         matcher.validate(participants=participants, seed=42)
-
-
-
-def simple_cycle(n: int, seed: int) -> list[int]:
-    return [
-        (i + 1) % n for i in range(n)
-    ]
-
-
-def simple_cycle_backwards(n: int, seed: int) -> list[int]:
-    return [
-        (i - 1) % n for i in range(n)
-    ]
-
-
-def random_cycle(n: int, seed: int) -> list[int]:
-    rng = random.Random(seed)
-
-    shuffled = list(range(n))
-    rng.shuffle(shuffled)
-
-    return [
-        shuffled[(shuffled.index(j) + 1) % n] for j in range(n)
-    ]
 
 
 @pytest.mark.parametrize(
