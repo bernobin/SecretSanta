@@ -1,12 +1,28 @@
 import pytest
 
-from sqlalchemy import select, insert
+from sqlalchemy import create_engine, inspect, insert, select
 from sqlalchemy.orm import Session as SQLAlchemySession
 
 from domain_model.model import Matcher, SessionFinished, SessionNew, SessionRunning, ShufflerRegistry, User
-from infrastructure.orm import users, sessions, participants
+from infrastructure.orm import initialize_database, users, sessions, participants
 from infrastructure.persistence import DatabaseSession, DatabaseUser, SessionMapper, SessionState, UserMapper
 from infrastructure.repositories import SqlAlchemySessionRepository
+
+
+def test_initialize_database_creates_tables_and_is_idempotent():
+    engine = create_engine("sqlite:///:memory:")
+    try:
+        initialize_database(engine)
+        initialize_database(engine)
+
+        assert set(inspect(engine).get_table_names()) == {
+            "users",
+            "sessions",
+            "participants",
+        }
+    finally:
+        engine.dispose()
+
 
 def test_relationship_session_owner(configure_mappers: None):
     user = DatabaseUser()
