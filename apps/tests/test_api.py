@@ -9,7 +9,7 @@ from services.config import get_api_url
 def test_happy_path_returns_201_and_created_session_id():
     session_id = uuid.uuid4().hex
     data = SessionPostRequest(
-        user_id=uuid.uuid4().int % (2**31 - 1) + 1,
+        user_id=1,
         username="user",
         session_id=session_id
     )
@@ -26,7 +26,7 @@ def test_happy_path_returns_201_and_created_session_id():
 def test_unhappy_path_returns_400_and_error_message():
     session_id = uuid.uuid4().hex
     data = SessionPostRequest(
-        user_id=uuid.uuid4().int % (2**31 - 1) + 1,
+        user_id=1,
         username="user",
         session_id=session_id
     )

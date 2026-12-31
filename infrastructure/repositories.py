@@ -29,6 +29,10 @@ class SqlAlchemySessionRepository(AbstractSessionRepository):
 
     def add(self, session: Session):
         database_session = self.mapper.to_database(session=session)
+
+        database_session.owner = self.session.merge(database_session.owner)
+        database_session.participants = { self.session.merge(p) for p in database_session.participants}
+
         self.session.add(database_session)
 
     def get(self, session_id: str):
