@@ -3,7 +3,7 @@ import random
 import pytest
 
 from domain_model.exceptions import InvalidShufflerFunction
-from domain_model.model import Matcher, User
+from domain_model.model import Matcher, ShufflerRegistry, User
 from domain_model.types import Shuffler
 
 
@@ -55,7 +55,10 @@ def test_invalid_shufflers_are_rejected(invalid_shuffler: Shuffler):
         User(user_id=2, username="user2"),
         User(user_id=3, username="user3"),
     ]
-    matcher = Matcher(algorithm=invalid_shuffler)
+    registry = ShufflerRegistry({
+        'test': invalid_shuffler
+    })
+    matcher = Matcher(identifier='test', registry=registry)
 
     with pytest.raises(InvalidShufflerFunction):
         matcher.validate(participants=participants, seed=42)
@@ -104,6 +107,9 @@ def test_valid_shufflers_pass(valid_shuffler: Shuffler):
         User(user_id=2, username="user2"),
         User(user_id=3, username="user3"),
     ]
-    matcher = Matcher(algorithm=valid_shuffler)
+    registry = ShufflerRegistry({
+        'test': valid_shuffler
+    })
+    matcher = Matcher(identifier='test', registry=registry)
 
     assert matcher.validate(participants=participants, seed=42) == None

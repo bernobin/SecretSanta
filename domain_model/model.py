@@ -30,9 +30,28 @@ class User:
         return hash(self.user_id)
 
 
+class ShufflerRegistry():
+    _shufflers: dict[str, Shuffler]
+
+    def __init__(self, shufflers: dict[str, Shuffler] = {}) -> None:
+        self._shufflers = shufflers
+        pass
+
+    def register(self, identifier: str, algorithm: Shuffler) -> None:
+        self._shufflers[identifier] = algorithm
+
+    def get(self, identifier: str) -> Shuffler:
+        return self._shufflers[identifier]
+
+
 @dataclass(frozen=True)
 class Matcher:
-    algorithm: Shuffler
+    identifier: str
+    registry: ShufflerRegistry
+
+    @property
+    def algorithm(self) -> Shuffler:
+        return self.registry.get(identifier=self.identifier)
 
     def validate(self, participants: list[User], seed: int) -> None:
         n = len(participants)
@@ -57,18 +76,6 @@ class Matcher:
             participants[i]: participants[shuffled_indices[i]]
             for i in range(len(participants))
         }
-
-
-class ShufflerRegistry():
-    shufflers: dict[str, Shuffler]
-
-    def __init__(self, shufflers: dict[str, Shuffler]) -> None:
-        self.shufflers = shufflers
-        pass
-
-    def get(self, key: str) -> Shuffler:
-        return self.shufflers[key]
-
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -142,7 +149,6 @@ class SessionNew(SessionBase):
 
     def finish(self) -> Self:
         raise InvalidSessionStateTransition("The session has not yet been started.")
-
 
 
 @dataclass(frozen=True, eq=False)

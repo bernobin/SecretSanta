@@ -1,28 +1,32 @@
-from domain_model.model import Matcher, ShufflerRegistry
+from domain_model.model import ShufflerRegistry
 from domain_model.types import Shuffler
 
 
-def test_get_returns_algorithm_for_registered_key(testMatcher: Matcher):
+def test_initialization_of_shuffler_registry(shuffler: Shuffler):
     registry = ShufflerRegistry({
-        "testMatcher": testMatcher.algorithm,
+        "testMatcher": shuffler,
     })
 
-    matcher = registry.get("testMatcher")
-
-    assert isinstance(matcher, Shuffler)
+    assert isinstance(registry, ShufflerRegistry)
 
 
-# def test_get_returns_matcher_with_correct_algorithm():
-#     registry = ShufflerRegistry({
-#         "first": first_shuffler,
-#         "second": second_shuffler,
-#     })
+def test_get_returns_algorithm_for_registered_key(shuffler: Shuffler):
+    registry = ShufflerRegistry({
+        "test": shuffler,
+    })
 
-#     first = registry.get("first", 42)
-#     second = registry.get("second", 42)
+    retrieved_shuffler = registry.get('test')
 
-#     assert first.algorithm is first_shuffler
-#     assert second.algorithm is second_shuffler
+    assert retrieved_shuffler is shuffler
 
 
-# def 
+def test_register_registers_algorithm(shuffler: Shuffler):
+    registry = ShufflerRegistry()
+
+    registry.register(identifier='test', algorithm=shuffler)
+
+    retrieved_shuffler = registry.get('test')
+
+    assert retrieved_shuffler is shuffler
+
+    

@@ -3,9 +3,9 @@ import pytest
 from sqlalchemy import select, insert
 from sqlalchemy.orm import Session as SQLAlchemySession
 
-from domain_model.model import Matcher, SessionFinished, SessionNew, SessionRunning, User
+from domain_model.model import Matcher, SessionFinished, SessionNew, SessionRunning, ShufflerRegistry, User
 from infrastructure.orm import users, sessions, participants
-from infrastructure.persistence import DatabaseSession, DatabaseUser, SessionState, database_to_session, database_to_user, session_to_database, user_to_database
+from infrastructure.persistence import DatabaseSession, DatabaseUser, SessionMapper, SessionState, UserMapper
 from infrastructure.repositories import SqlAlchemySessionRepository
 
 def test_relationship_session_owner(configure_mappers: None):
@@ -25,90 +25,99 @@ def test_relationship_session_owner(configure_mappers: None):
 
 def test_user_serialization_roundtrip():
     user = User(user_id=1, username="alice")
+    mapper = UserMapper()
 
-    database_user = user_to_database(user)
-    reconstructed_user = database_to_user(database_user)
+    database_user = mapper.to_database(user)
+    reconstructed_user = mapper.to_domain(database_user)
 
     assert reconstructed_user == user
     assert reconstructed_user is not user
 
-def test_new_session_serialization_roundtrip(owner: User):
+def test_new_session_serialization_roundtrip(owner: User, registry: ShufflerRegistry):
     session = SessionNew(
         session_id="test_session",
         owner=owner,
     )
+    mapper = SessionMapper(registry=registry)
 
-    database_session = session_to_database(session=session)
-    reconstructed_session = database_to_session(database_session=database_session)
+    database_session = mapper.to_database(session=session)
+    reconstructed_session = mapper.to_domain(database_session=database_session)
 
     assert reconstructed_session == session
     assert reconstructed_session is not session
 
 
-def test_running_session_serialization_roundtrip(owner: User, testMatcher: Matcher):
+def test_running_session_serialization_roundtrip(owner: User, registry: ShufflerRegistry):
     user = User(user_id=1, username="alice")
+    matcher = Matcher(identifier='test', registry=registry)
     session = SessionRunning(
         session_id="test_session",
         owner=owner,
-        matcher=testMatcher,
+        matcher=matcher,
         participants={user},
         seed=1
     )
+    mapper = SessionMapper(registry=registry)
 
-    database_session = session_to_database(session=session)
-    reconstructed_session = database_to_session(database_session=database_session)
+    database_session = mapper.to_database(session=session)
+    reconstructed_session = mapper.to_domain(database_session=database_session)
 
     assert reconstructed_session == session
     assert reconstructed_session is not session
 
 
-def test_finished_session_serialization_roundtrip(owner: User, testMatcher: Matcher):
+def test_finished_session_serialization_roundtrip(owner: User, registry: ShufflerRegistry):
     user = User(user_id=1, username="alice")
+    matcher = Matcher(identifier='test', registry=registry)
     session = SessionFinished(
         session_id="test_session",
         owner=owner,
-        matcher=testMatcher,
+        matcher=matcher,
         participants={user},
         seed=1
     )
+    mapper = SessionMapper(registry=registry)
 
-    database_session = session_to_database(session=session)
-    reconstructed_session = database_to_session(database_session=database_session)
+    database_session = mapper.to_database(session=session)
+    reconstructed_session = mapper.to_domain(database_session=database_session)
 
     assert reconstructed_session == session
     assert reconstructed_session is not session
 
 
-def test_owner_appears_in_participants(owner: User):
+def test_owner_appears_in_participants(owner: User, registry: ShufflerRegistry):
     session = SessionNew(
         session_id="test_session",
         owner=owner,
     )
+    mapper = SessionMapper(registry=registry)
 
-    database_session = session_to_database(session=session)
+    database_session = mapper.to_database(session=session)
     database_owner = database_session.owner
 
     assert database_owner in database_session.participants
 
 
-def test_seed_serilaization_roundtrip(owner: User, testMatcher: Matcher):
-    user = User(user_id=1, username="user")
+def test_seed_serilaization_roundtrip(owner: User, registry: ShufflerRegistry):
+    user = User(user_id=1, username="alice")
+    matcher = Matcher(identifier='test', registry=registry)
     session = SessionRunning(
         session_id="test_session",
         owner=owner,
-        matcher=testMatcher,
+        matcher=matcher,
         participants={user},
         seed=1
     )
+    mapper = SessionMapper(registry=registry)
 
-    database_session = session_to_database(session=session)
-    reconstructed_session = database_to_session(database_session=database_session)
+    database_session = mapper.to_database(session=session)
+    reconstructed_session = mapper.to_domain(database_session=database_session)
 
     assert reconstructed_session.matcher is not None
     assert session.seed == reconstructed_session.seed
 
 
-def test_conversion_of_running_session_to_model_without_seed_raises():
+def test_conversion_of_running_session_to_model_without_seed_raises(registry: ShufflerRegistry):
     db_user = DatabaseUser()
     db_user.user_id = 1
     db_user.username = "alice"
@@ -119,11 +128,13 @@ def test_conversion_of_running_session_to_model_without_seed_raises():
     db_session.state = SessionState.RUNNING
     db_session.algorithm_name = "test_name"
 
+    mapper = SessionMapper(registry=registry)
+
     with pytest.raises(ValueError):
-        database_to_session(database_session=db_session)
+        mapper.to_domain(database_session=db_session)
 
     
-def test_conversion_of_running_session_to_model_without_name_raises():
+def test_conversion_of_running_session_to_model_without_name_raises(registry: ShufflerRegistry):
     db_user = DatabaseUser()
     db_user.user_id = 1
     db_user.username = "alice"
@@ -134,11 +145,13 @@ def test_conversion_of_running_session_to_model_without_name_raises():
     db_session.state = SessionState.RUNNING
     db_session.algorithm_seed = 42
 
+    mapper = SessionMapper(registry=registry)
+
     with pytest.raises(ValueError):
-        database_to_session(database_session=db_session)
+        mapper.to_domain(database_session=db_session)
 
 
-def test_unknown_session_state_raises():
+def test_unknown_session_state_raises(registry: ShufflerRegistry):
     db_user = DatabaseUser()
     db_user.user_id = 1
     db_user.username = "alice"
@@ -150,17 +163,20 @@ def test_unknown_session_state_raises():
     db_session.algorithm_seed = 42
     db_session.algorithm_name = "test_name"
 
+    mapper = SessionMapper(registry=registry)
+
     with pytest.raises(ValueError):
-        database_to_session(database_session=db_session)
+        mapper.to_domain(database_session=db_session)
 
 
-def test_owner_is_same_object_in_participants(owner: User):
+def test_owner_is_same_object_in_participants(owner: User, registry: ShufflerRegistry):
     session = SessionNew(
         session_id="test_session",
         owner=owner,
     )
+    mapper = SessionMapper(registry=registry)
 
-    database_session = session_to_database(session)
+    database_session = mapper.to_database(session)
 
     participant_owner = next(
         p for p in database_session.participants
@@ -174,8 +190,54 @@ def test_owner_is_same_object_in_participants(owner: User):
     ]) == 1
 
 
-def test_adding_new_session(owner: User, sqlalchemy_session: SQLAlchemySession):
-    repo = SqlAlchemySessionRepository(session=sqlalchemy_session)
+@pytest.mark.parametrize("state", [
+    SessionState.RUNNING,
+    SessionState.FINISHED
+])
+def test_missing_algorithm_seed_raises_for_non_new_state(registry: ShufflerRegistry, state: SessionState):
+    db_user = DatabaseUser()
+    db_user.user_id = 1
+    db_user.username = "alice"
+
+    db_session = DatabaseSession()
+    db_session.session_id = "test_session"
+    db_session.owner = db_user
+    db_session.state = state
+    db_session.algorithm_seed = None
+    db_session.algorithm_name = "test"
+
+    mapper = SessionMapper(registry=registry)
+    
+    with pytest.raises(ValueError):
+        mapper.to_domain(database_session=db_session)
+
+
+@pytest.mark.parametrize("state", [
+    SessionState.RUNNING,
+    SessionState.FINISHED
+])
+def test_missing_algorithm_name_raises_for_non_new_state(registry: ShufflerRegistry, state: SessionState):
+    db_user = DatabaseUser()
+    db_user.user_id = 1
+    db_user.username = "alice"
+
+    db_session = DatabaseSession()
+    db_session.session_id = "test_session"
+    db_session.owner = db_user
+    db_session.state = state
+    db_session.algorithm_seed = 123
+    db_session.algorithm_name = None
+
+    mapper = SessionMapper(registry=registry)
+    
+    with pytest.raises(ValueError):
+        mapper.to_domain(database_session=db_session)
+
+
+
+def test_adding_new_session(owner: User, sqlalchemy_session: SQLAlchemySession, registry: ShufflerRegistry):
+    mapper = SessionMapper(registry=registry)
+    repo = SqlAlchemySessionRepository(session=sqlalchemy_session, mapper=mapper)
     user = User(user_id=1, username="user")
     session = SessionNew(
         session_id="test_session",
@@ -191,8 +253,9 @@ def test_adding_new_session(owner: User, sqlalchemy_session: SQLAlchemySession):
     assert rows == [("test_session", owner.user_id, SessionState.NEW, None, None)]
 
 
-def test_get_new_session(owner: User, sqlalchemy_session: SQLAlchemySession):
-    repo = SqlAlchemySessionRepository(sqlalchemy_session)
+def test_get_new_session(owner: User, sqlalchemy_session: SQLAlchemySession, registry: ShufflerRegistry):
+    mapper = SessionMapper(registry=registry)
+    repo = SqlAlchemySessionRepository(session=sqlalchemy_session, mapper=mapper)
     alice = User(user_id=1, username="alice")
     sqlalchemy_session.execute(
         insert(users),
@@ -234,15 +297,17 @@ def test_get_new_session(owner: User, sqlalchemy_session: SQLAlchemySession):
     assert retrieved.participants == expected.participants
 
 
-def test_get_nonexistent_session(sqlalchemy_session: SQLAlchemySession):
-    repo = SqlAlchemySessionRepository(sqlalchemy_session)
+def test_get_nonexistent_session(sqlalchemy_session: SQLAlchemySession, registry: ShufflerRegistry):
+    mapper = SessionMapper(registry=registry)
+    repo = SqlAlchemySessionRepository(session=sqlalchemy_session, mapper=mapper)
 
     retrieved = repo.get("does_not_exist")
 
     assert retrieved is None
 
 
-def test_list_empty_repository(sqlalchemy_session: SQLAlchemySession):
-    repo = SqlAlchemySessionRepository(sqlalchemy_session)
+def test_list_empty_repository(sqlalchemy_session: SQLAlchemySession, registry: ShufflerRegistry):
+    mapper = SessionMapper(registry=registry)
+    repo = SqlAlchemySessionRepository(session=sqlalchemy_session, mapper=mapper)
 
     assert repo.list() == []

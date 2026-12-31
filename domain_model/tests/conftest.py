@@ -1,6 +1,8 @@
-from domain_model.model import Matcher, User
+from domain_model.model import Matcher, ShufflerRegistry, User
 
 import pytest
+
+from domain_model.types import Shuffler
 
 
 @pytest.fixture
@@ -9,8 +11,23 @@ def owner():
 
 
 @pytest.fixture
-def testMatcher():
-    def test_shuffler(n: int, seed: int) -> list[int]:
-        return [n - 1] + list(range(n - 1))
+def shuffler() -> Shuffler:
+    def shuffler(n: int, seed: int) -> list[int]:
+        return [
+            (i+1)%n for i in range(n)
+        ]
+    return shuffler
+
+@pytest.fixture
+def TestShufflerRegistry(shuffler: Shuffler) -> ShufflerRegistry:
+    return ShufflerRegistry({
+        'test': shuffler
+    })
     
-    return Matcher(algorithm=test_shuffler)
+
+@pytest.fixture
+def TestMatcher(TestShufflerRegistry: ShufflerRegistry) -> Matcher:
+    return Matcher(
+        identifier='test',
+        registry=TestShufflerRegistry
+    )

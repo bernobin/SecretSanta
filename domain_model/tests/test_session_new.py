@@ -164,17 +164,17 @@ def test_owner_leaves_session_new_with_new_name():
     assert owner1 in session
 
 
-def test_start_session_requires_at_least_two_participants(owner: User, testMatcher: Matcher):
+def test_start_session_requires_at_least_two_participants(owner: User, TestMatcher: Matcher):
     session = SessionNew(
         session_id="test_session",
         owner=owner,
     )
 
     with pytest.raises(InvalidSessionStateTransition):
-        session = session.start(testMatcher, 1)
+        session = session.start(TestMatcher, 1)
 
 
-def test_session_new_changes_to_session_running_after_start(owner: User, testMatcher: Matcher):
+def test_session_new_changes_to_session_running_after_start(owner: User, TestMatcher: Matcher):
     user = User(user_id=1, username="user")
     session = SessionNew(
         session_id="test_session",
@@ -182,12 +182,12 @@ def test_session_new_changes_to_session_running_after_start(owner: User, testMat
         participants={user},
     )
     
-    session = session.start(testMatcher, 1)
+    session = session.start(TestMatcher, 1)
 
     assert isinstance(session, SessionRunning)
 
 
-def test_started_session_is_the_same_as_before(owner: User, testMatcher: Matcher):
+def test_started_session_is_the_same_as_before(owner: User, TestMatcher: Matcher):
     user = User(user_id=1, username="user")
     session_new = SessionNew(
         session_id="test_session",
@@ -195,13 +195,13 @@ def test_started_session_is_the_same_as_before(owner: User, testMatcher: Matcher
         participants={user},
     )
     
-    session_running = session_new.start(testMatcher, 1)
+    session_running = session_new.start(TestMatcher, 1)
 
     assert session_new == session_running
     assert session_new is not session_running
 
 
-def test_started_session_hashes_the_same_as_before(owner: User, testMatcher: Matcher):
+def test_started_session_hashes_the_same_as_before(owner: User, TestMatcher: Matcher):
     user = User(user_id=1, username="user")
     session_new = SessionNew(
         session_id="test_session",
@@ -209,12 +209,12 @@ def test_started_session_hashes_the_same_as_before(owner: User, testMatcher: Mat
         participants={user},
     )
     
-    session_running = session_new.start(testMatcher, 1)
+    session_running = session_new.start(TestMatcher, 1)
 
     assert hash(session_new) == hash(session_running)
 
 
-def test_started_sessions_has_same_participants_as_before(owner: User, testMatcher: Matcher):
+def test_started_sessions_has_same_participants_as_before(owner: User, TestMatcher: Matcher):
     user = User(user_id=1, username="user")
     session_new = SessionNew(
         session_id="test_session",
@@ -222,12 +222,12 @@ def test_started_sessions_has_same_participants_as_before(owner: User, testMatch
         participants={user},
     )
     
-    session_running = session_new.start(testMatcher, 1)
+    session_running = session_new.start(TestMatcher, 1)
 
     assert {p for p in session_new} == {p for p in session_running}
 
 
-def test_start_session_sets_shuffler_function(owner: User, testMatcher: Matcher):
+def test_start_session_sets_shuffler_function(owner: User, TestMatcher: Matcher):
     user = User(user_id=1, username="user")
     session = SessionNew(
         session_id="test_session", 
@@ -235,9 +235,9 @@ def test_start_session_sets_shuffler_function(owner: User, testMatcher: Matcher)
         participants={user}
     )
 
-    session = session.start(testMatcher, 1)
+    session = session.start(TestMatcher, 1)
 
-    assert session.matcher == testMatcher
+    assert session.matcher == TestMatcher
 
 
 def test_session_new_raises_exception_when_finished(owner: User):

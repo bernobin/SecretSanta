@@ -1,7 +1,8 @@
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import sessionmaker
 
-from domain_model.model import Matcher, User
+from domain_model.model import ShufflerRegistry, User
+from domain_model.types import Shuffler
 from infrastructure.orm import metadata, start_mappers
 
 import pytest
@@ -13,11 +14,15 @@ def owner():
 
 
 @pytest.fixture
-def testMatcher():
-    def test_shuffler(n: int, seed: int) -> list[int]:
-        return [n - 1] + list(range(n - 1))
-    
-    return Matcher(algorithm=test_shuffler)
+def shuffler() -> Shuffler:
+    return lambda n, seed: [(i+1)%n for i in range(n)]
+
+
+@pytest.fixture
+def registry(shuffler: Shuffler) -> ShufflerRegistry:
+    return ShufflerRegistry({
+        'test': shuffler
+    })
 
 
 @pytest.fixture

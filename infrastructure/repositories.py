@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 from sqlalchemy.orm import Session as SQLAlchemySession
 
 from domain_model.types import Session
-from infrastructure.persistence import DatabaseSession, database_to_session, session_to_database
+from infrastructure.persistence import DatabaseSession, SessionMapper
 
 
 class AbstractSessionRepository(ABC):
@@ -22,11 +22,12 @@ class AbstractSessionRepository(ABC):
 
 class SqlAlchemySessionRepository(AbstractSessionRepository):
 
-    def __init__(self, session: SQLAlchemySession):
+    def __init__(self, session: SQLAlchemySession, mapper: SessionMapper):
         self.session = session
+        self.mapper = mapper
 
     def add(self, session: Session) -> None:
-        database_session = session_to_database(session=session)
+        database_session = self.mapper.to_database(session=session)
         self.session.add(database_session)
 
     def get(self, session_id: str) -> Session | None:
@@ -35,9 +36,9 @@ class SqlAlchemySessionRepository(AbstractSessionRepository):
         if database_session is None:
             return None
 
-        return database_to_session(database_session=database_session)
+        return self.mapper.to_domain(database_session=database_session)
 
     def list(self) -> list[Session]:
         database_sessions = self.session.query(DatabaseSession).all()
 
-        return [database_to_session(s) for s in database_sessions]
+        return [self.mapper.to_domain(s) for s in database_sessions]
