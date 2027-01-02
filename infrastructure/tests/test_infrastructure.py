@@ -3,9 +3,10 @@ import pytest
 from sqlalchemy import create_engine, inspect, insert, select
 from sqlalchemy.orm import Session as SQLAlchemySession
 
+from domain_model.constants import SessionState
 from domain_model.model import Matcher, SessionFinished, SessionNew, SessionRunning, ShufflerRegistry, User
 from infrastructure.orm import initialize_database, users, sessions, participants
-from infrastructure.persistence import DatabaseSession, DatabaseUser, SessionMapper, SessionState, UserMapper
+from infrastructure.persistence import DatabaseSession, DatabaseUser, SessionMapper, UserMapper
 from infrastructure.repositories import SqlAlchemySessionRepository
 
 

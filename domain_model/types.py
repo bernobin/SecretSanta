@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Iterator, Optional, Protocol, runtime_checkable
 
+from domain_model.constants import SessionState
+
 if TYPE_CHECKING:
     from domain_model.model import Matcher, User
 
@@ -33,6 +35,10 @@ class Session(Protocol):
 
     @property
     def seed(self) -> Optional[int]:
+        ...
+
+    @property
+    def state(self) -> SessionState:
         ...
 
     @property

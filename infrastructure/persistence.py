@@ -1,18 +1,8 @@
-from enum import Enum
-
 from dataclasses import dataclass
 
+from domain_model.constants import SessionState
 from domain_model.model import Matcher, SessionFinished, SessionNew, SessionRunning, ShufflerRegistry, User
 from domain_model.types import Session
-
-
-class SessionState(str, Enum):
-    NEW = "NEW"
-    RUNNING = "RUNNING"
-    FINISHED = "FINISHED"
-
-    def __str__(self) -> str:
-        return str.__str__(self)
     
 
 class DatabaseUser:

@@ -1,11 +1,13 @@
 import pytest
 
-from domain_model import model
+from apps.types import SessionPatchRequest
+from domain_model import model, shuffling
+from domain_model.types import Session
 from infrastructure import repositories
 from services import services
 
 
-def test_commits():
+def test_create_commits():
     user = model.User(
         user_id=1,
         username='user'
@@ -24,7 +26,7 @@ def test_commits():
     assert databaseSession.committed is True
 
 
-def test_returns_sessionid():
+def test_create_returns_session():
     user = model.User(
         user_id=1,
         username='user'
@@ -33,22 +35,22 @@ def test_returns_sessionid():
     repository = repositories.FakeSessionRepository()
     databaseSession = repositories.FakeSession()
     
-    committed_session_id = services.create_session(
+    committed_session = services.create_session(
         session_id=session_id, 
         owner=user, 
         repo=repository, 
         databaseSession=databaseSession
     )
 
-    assert session_id == committed_session_id
+    assert isinstance(committed_session, Session)
 
 
-def test_raises_for_duplicate_sessionid():
+def test_create_raises_for_duplicate_sessionid():
+    session_id = 'test'
     user = model.User(
         user_id=1,
         username='user'
     )
-    session_id = 'test'
     session = model.SessionNew(
         session_id=session_id,
         owner=user
@@ -63,3 +65,39 @@ def test_raises_for_duplicate_sessionid():
             repo=repository, 
             databaseSession=databaseSession
         )
+
+def test_update_adds_participants():
+    session_id = 'test'
+    user = model.User(
+        user_id=1,
+        username="user"
+    )
+    session = model.SessionNew(
+        session_id=session_id,
+        owner=user
+    )
+    repository = repositories.FakeSessionRepository([session])
+    databaseSession = repositories.FakeSession()
+    user2 = model.User(
+        user_id=2,
+        username="user2"
+    )
+    payload=SessionPatchRequest(
+        user_id=user2.user_id,
+        username=user2.username,
+    )
+    registry = model.ShufflerRegistry({
+        "random_cycle": shuffling.random_cycle
+    })
+
+    updated_session = services.update_session(
+        session_id=session_id,
+        user=user2,
+        repository=repository,
+        database_session=databaseSession,
+        payload=payload,
+        shuffler_registry=registry,
+    )
+
+    assert updated_session.session_id == session_id
+    assert user2 in updated_session.participants

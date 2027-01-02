@@ -2,6 +2,7 @@ from abc import ABC
 from dataclasses import dataclass, field
 from typing import Self
 
+from domain_model.constants import SessionState
 from domain_model.exceptions import CannotModifyParticipants, InvalidSessionStateTransition, InvalidShufflerFunction
 from domain_model.types import Session, Shuffler
     
@@ -41,7 +42,11 @@ class ShufflerRegistry():
         self._shufflers[identifier] = algorithm
 
     def get(self, identifier: str) -> Shuffler:
-        return self._shufflers[identifier]
+        if identifier in self._shufflers:
+            return self._shufflers[identifier]
+
+        raise InvalidShufflerFunction(f"No information is stored about shuffler {identifier}.")
+        
 
 
 @dataclass(frozen=True)
@@ -124,6 +129,10 @@ class SessionNew(SessionBase):
     def assignments(self) -> None:
         return None
 
+    @property
+    def state(self) -> SessionState:
+        return SessionState.NEW
+
     def add_participant(self, user: User) -> Session:
         return SessionNew(
             session_id=self.session_id,
@@ -178,6 +187,10 @@ class SessionRunning(SessionBase):
             seed=self.seed
         )
 
+    @property
+    def state(self) -> SessionState:
+        return SessionState.RUNNING
+
     def start(self, matcher: Matcher, seed: int) -> Session:
         raise InvalidSessionStateTransition("The session has already started")
 
@@ -223,6 +236,10 @@ class SessionFinished(SessionBase):
             participants=list(self.participants),
             seed=self.seed
         )
+
+    @property
+    def state(self) -> SessionState:
+        return SessionState.FINISHED
 
     def start(self, matcher: Matcher, seed: int) -> Session:
         raise InvalidSessionStateTransition("The session has already finished")

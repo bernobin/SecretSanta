@@ -1,3 +1,6 @@
+import pytest
+
+from domain_model.exceptions import InvalidShufflerFunction
 from domain_model.model import ShufflerRegistry
 from domain_model.types import Shuffler
 
@@ -29,4 +32,9 @@ def test_register_registers_algorithm(shuffler: Shuffler):
 
     assert retrieved_shuffler is shuffler
 
-    
+
+def test_registry_raises_for_unregistered_algorithm():
+    registry = ShufflerRegistry()
+
+    with pytest.raises(InvalidShufflerFunction):
+        registry.get('unknown')
