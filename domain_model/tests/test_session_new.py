@@ -1,6 +1,6 @@
 import pytest
 
-from domain_model.exceptions import InvalidSessionStateTransition
+from domain_model.exceptions import CannotModifyParticipants, InvalidSessionStateTransition
 from domain_model.model import Matcher, SessionNew, SessionRunning, User
 from domain_model.types import Session
 
@@ -67,10 +67,9 @@ def test_owner_cannot_leave_session_new(owner: User):
         session_id="test_session", 
         owner=owner
     )
-    
-    session = session.remove_participant(owner)
 
-    assert owner in session
+    with pytest.raises(CannotModifyParticipants):
+        session = session.remove_participant(owner)
 
 
 def test_user_can_join_session_new(owner: User):
@@ -159,9 +158,8 @@ def test_owner_leaves_session_new_with_new_name():
         owner=owner1
     )
 
-    session = session.remove_participant(owner2)
-
-    assert owner1 in session
+    with pytest.raises(CannotModifyParticipants):
+        session = session.remove_participant(owner2)
 
 
 def test_start_session_requires_at_least_two_participants(owner: User, TestMatcher: Matcher):

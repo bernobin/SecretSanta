@@ -89,6 +89,10 @@ class SessionBase(ABC):
     owner: User
     participants: set[User] | frozenset[User] = field(default_factory=lambda: frozenset[User]())
 
+    @property
+    def state(self) -> SessionState:
+        ...
+
     def __post_init__(self):
         object.__setattr__(
             self,
@@ -106,7 +110,8 @@ class SessionBase(ABC):
         if not isinstance(other, Session):
             return False
 
-        return self.session_id == other.session_id
+        return self.session_id == other.session_id and self.owner == other.owner and self.participants == other.participants
+    
 
     def __hash__(self) -> int:
         return hash(self.session_id)
@@ -141,6 +146,9 @@ class SessionNew(SessionBase):
         )
 
     def remove_participant(self, user: User) -> Session:
+        if user == self.owner:
+            raise CannotModifyParticipants(f"Cannot remove the owner of a session.")
+        
         return SessionNew(
             session_id=self.session_id,
             owner=self.owner,

@@ -11,6 +11,12 @@ class InvalidSession(Exception):
 class Unauthorized(Exception):
     pass
 
+class UserNotFound(Exception):
+    pass
+
+class SessionNotFound(Exception):
+    pass
+
 
 def create_session(
     session_id: str, 
@@ -23,8 +29,9 @@ def create_session(
         owner=owner
     )
 
-    if repo.get(session_id=session_id) is not None:
-        raise InvalidSession(f"Invalid Session with id: {session.session_id}")
+    existing_session = repo.get(session_id=session_id)
+    if existing_session is not None and existing_session != session:
+        raise InvalidSession(f"A session with id: {session.session_id} already exists")
 
     repo.add(session=session)
     databaseSession.commit()
@@ -39,7 +46,7 @@ def retrieve_session(
     session = repository.get(session_id=session_id)
 
     if (session is None):
-        raise InvalidSession(f"Session with id: {session_id} does not exist")
+        raise SessionNotFound(f"Session with id: {session_id} does not exist")
 
     return session
 
@@ -58,10 +65,10 @@ def update_session(
     shuffler_registry: model.ShufflerRegistry,
     database_session: types.CommitableSession
 ) -> Session:
-    session = repository.get(session_id=session_id)
-
-    if session is None:
-        raise InvalidSession(f"Session with id: {session_id} does not exist")
+    session = retrieve_session(
+        session_id=session_id,
+        repository=repository
+    )
 
     if session.owner.user_id != user.user_id:
         raise Unauthorized(f"Only {session.owner.username} can modify session {session_id}")
@@ -75,9 +82,62 @@ def update_session(
         repository.add(session=session)
 
     if payload.state == SessionState.FINISHED:
-        session.finish()
+        session = session.finish()
         repository.add(session=session)
 
     database_session.commit()
 
     return session
+
+
+def retrieve_participant_of_session(
+    session_id: str,
+    user_id: int,
+    repository: repositories.AbstractSessionRepository
+) -> model.User:
+    session = retrieve_session(
+        session_id=session_id,
+        repository=repository,
+    )
+
+    for user in session:
+        if user.user_id == user_id:
+            return user
+
+    raise UserNotFound(f"User with id {user_id} is not a participant of session with id {session_id}")
+
+
+def add_participant_to_session(
+    session_id: str,
+    user: model.User,
+    repository: repositories.AbstractSessionRepository,
+    db_session: types.CommitableSession
+) -> model.User:
+    session = retrieve_session(
+        session_id=session_id,
+        repository=repository,
+    )
+
+    session = session.add_participant(user=user)
+    repository.add(session=session)
+
+    db_session.commit()
+
+    return user
+
+
+def remove_participant_from_session(
+    session_id: str,
+    user: model.User,
+    repository: repositories.AbstractSessionRepository,
+    db_session: types.CommitableSession
+) -> None:
+    session = retrieve_session(
+        session_id=session_id,
+        repository=repository,
+    )
+
+    session = session.remove_participant(user=user)
+    repository.add(session=session)
+
+    db_session.commit()

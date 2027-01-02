@@ -44,3 +44,28 @@ class SessionPatchRequest(UserData):
 
 class SessionPatchResponse(SessionData):
     pass
+
+
+class SessionParticipantsGetRequest(BaseModel):
+    pass
+
+class SessionParticipantsGetResponse(UserData):
+    pass
+
+class SessionParticipantsGetAllRequest(BaseModel):
+    pass
+
+class SessionParticipantsGetAllResponse(BaseModel):
+    participants: list[SessionParticipantsGetResponse]
+
+class SessionParticipantsPutRequest(BaseModel):
+    username: str
+
+class SessionParticipantsPutResponse(UserData):
+    pass
+
+class SessionParticipantsDeleteRequest(BaseModel):
+    username: str
+
+class SessionParticipantsDeleteResponse(BaseModel):
+    pass
